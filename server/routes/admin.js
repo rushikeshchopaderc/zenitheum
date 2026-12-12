@@ -28,7 +28,7 @@ const notFound = () => new HttpError(404, "not_found", "Not found.");
  * Staff console API. One account (ADMIN_EMAIL / ADMIN_PASSWORD) and a signed, expiring cookie: nothing about staff
  * sign-ins is stored in the database.
  */
-export function createAdminRouter({ config, repos }) {
+export function createAdminRouter({ config, repos, storage }) {
   const router = Router();
   const { leads, demos, orders, milestones, overview } = repos;
   const throttle = createThrottle();
@@ -197,6 +197,13 @@ export function createAdminRouter({ config, repos }) {
     const row = await leads.updateApplication(idParam(req), patchOf(req.body, { statuses: APPLICATION_STATUSES }));
     if (!row) throw notFound();
     res.json({ ok: true, application: row });
+  });
+  // A résumé kept in object storage is opened through a short-lived signed link: the bucket itself is private.
+  router.get("/applications/:id/resume", async (req, res) => {
+    const row = await leads.getApplication(idParam(req));
+    if (!row?.resumeKey) throw notFound();
+    res.set("Cache-Control", "no-store");
+    res.redirect(302, await storage.resumeUrl(row.resumeKey, { filename: row.resumeName || "resume" }));
   });
   router.delete("/applications/:id", async (req, res) => {
     if (!(await leads.deleteApplication(idParam(req)))) throw notFound();

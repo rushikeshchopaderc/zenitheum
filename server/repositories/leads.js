@@ -53,10 +53,10 @@ export function createLeadRepository(db) {
     createApplication: (input, resume) =>
       withUniqueRef(async (ref) => {
         const { rows } = await db.query(
-          `${insertSql("applications", ["ref", "job_slug", "job_title", "track", "name", "email", "phone", "organisation", "profile_url", "note", "resume_name", "resume_url", "resume_file_id"])} RETURNING id, ref, created_at`,
+          `${insertSql("applications", ["ref", "job_slug", "job_title", "track", "name", "email", "phone", "organisation", "profile_url", "note", "resume_name", "resume_url", "resume_file_id", "resume_key"])} RETURNING id, ref, created_at`,
           [
             ref, input.jobSlug, input.jobTitle, input.track || null, input.name, input.email, input.phone, input.organisation || null,
-            input.profile || null, input.note || null, resume?.name ?? null, resume?.url ?? null, resume?.fileId ?? null,
+            input.profile || null, input.note || null, resume?.name ?? null, resume?.url ?? null, resume?.fileId ?? null, resume?.key ?? null,
           ]
         );
         return camel(rows[0]);
@@ -72,7 +72,7 @@ export function createLeadRepository(db) {
       const { limit, offset } = page(paging);
       const total = await count("applications", w);
       const { rows } = await db.query(
-        `SELECT *, (resume_url IS NOT NULL) AS has_resume FROM applications ${w.sql} ORDER BY created_at DESC LIMIT ${limit} OFFSET ${offset}`,
+        `SELECT *, (resume_url IS NOT NULL OR resume_key IS NOT NULL) AS has_resume FROM applications ${w.sql} ORDER BY created_at DESC LIMIT ${limit} OFFSET ${offset}`,
         w.params
       );
       return { rows: camelAll(rows), total };
@@ -83,6 +83,11 @@ export function createLeadRepository(db) {
         "UPDATE applications SET status = COALESCE($2, status), notes = COALESCE($3, notes), updated_at = now() WHERE id = $1 RETURNING *",
         [id, status ?? null, notes ?? null]
       );
+      return camel(rows[0]);
+    },
+
+    async getApplication(id) {
+      const { rows } = await db.query("SELECT * FROM applications WHERE id = $1", [id]);
       return camel(rows[0]);
     },
 

@@ -15,6 +15,7 @@ import { createOverviewRepository } from "./repositories/overview.js";
 import { createAdminRouter } from "./routes/admin.js";
 import { createPublicRouter } from "./routes/public.js";
 import { createGoogle } from "./services/google.js";
+import { createStorage } from "./services/storage.js";
 
 /** The application tier: every repository is built once, from the one database handle. */
 export function createRepositories(db) {
@@ -31,7 +32,7 @@ export function createRepositories(db) {
  * Build the Express app. Everything environment-specific is injected (config, database, mailer, logger),
  * which is what lets the test-suite run it against an in-memory database with a fake mailer.
  */
-export function createApp({ config = loadConfig(), db, log = console, google = createGoogle(config, { log }), mailer = createMailer(config, log, google) } = {}) {
+export function createApp({ config = loadConfig(), db, log = console, google = createGoogle(config, { log }), storage = createStorage(config, { log }), mailer = createMailer(config, log, google) } = {}) {
   if (!db) throw new Error("createApp needs a database handle: pass `db` from createDb().");
 
   const repos = createRepositories(db);
@@ -89,7 +90,7 @@ export function createApp({ config = loadConfig(), db, log = console, google = c
     return next();
   });
 
-  const deps = { config, db, repos, mailer, google, log };
+  const deps = { config, db, repos, mailer, google, storage, log };
   app.use("/api/admin", createAdminRouter(deps));
   app.use("/api", createPublicRouter(deps));
 

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { after, before, beforeEach, describe, it } from "node:test";
 
-import { DOCX, PDF, applicationForm, demoBody, fakeGoogle, orderBody, startServer } from "./helpers.js";
+import { DOCX, PDF, applicationForm, demoBody, fakeGoogle, fakeStorage, orderBody, startServer } from "./helpers.js";
 
 let t;
 before(async () => {
@@ -289,6 +289,38 @@ describe("job applications", () => {
     const big = Buffer.concat([Buffer.from("%PDF-1.4\n"), Buffer.alloc(5 * 1024 * 1024 + 10)]);
     const r = await t.call("POST", "/api/applications", { form: applicationForm({}, { name: "big.pdf", type: "application/pdf", bytes: big }) });
     assert.equal(r.status, 413);
+  });
+
+  it("stores the resume in object storage, keeps only its key, and the console opens it through a signed link", async () => {
+    const storage = fakeStorage({ enabled: true });
+    const s = await startServer({ db: t.db, google: fakeGoogle({ enabled: false }), storage, overrides: { env: "production" } });
+    try {
+      const r = await s.call("POST", "/api/applications", { form: applicationForm() });
+      assert.equal(r.status, 201);
+      const app = (await t.db.query("SELECT * FROM applications")).rows[0];
+      assert.match(app.resume_key, /^resumes\/\d{4}-\d{2}-\d{2}\/[0-9a-f-]{36}\.pdf$/);
+      assert.equal(app.resume_url, null);
+      assert.deepEqual(storage.objects.get(app.resume_key).buffer, PDF);
+      const cookie = await s.login();
+      const list = await s.call("GET", "/api/admin/applications", { cookie, admin: true });
+      assert.equal(list.data.rows[0].hasResume, true);
+      const open = await s.call("GET", `/api/admin/applications/${app.id}/resume`, { cookie, admin: true, redirect: "manual" });
+      assert.equal(open.status, 302);
+      assert.match(open.headers.get("location"), /^https:\/\/storage\.test\/uploads\/resumes\//);
+    } finally {
+      await s.close();
+    }
+  });
+
+  it("tells the applicant to retry when object storage fails, and stores nothing", async () => {
+    const s = await startServer({ db: t.db, google: fakeGoogle({ enabled: false }), storage: fakeStorage({ enabled: true, fail: true }) });
+    try {
+      const r = await s.call("POST", "/api/applications", { form: applicationForm() });
+      assert.equal(r.status, 503);
+      assert.equal(await count("applications"), 0);
+    } finally {
+      await s.close();
+    }
   });
 
   it("tells the applicant to retry when Drive fails, and stores nothing", async () => {

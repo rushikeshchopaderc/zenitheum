@@ -35,25 +35,46 @@ export function fakeGoogle({ enabled = true, failUpload = false } = {}) {
   };
 }
 
+/** A stand-in for Neon Object Storage: keeps objects in memory. Disabled by default, like an unconfigured environment. */
+export function fakeStorage({ enabled = false, fail = false } = {}) {
+  const objects = new Map();
+  return {
+    enabled,
+    objects,
+    async putResume({ key, mimeType, buffer }) {
+      if (fail) throw new Error("storage down");
+      objects.set(key, { mimeType, buffer });
+      return { key };
+    },
+    async resumeUrl(key) {
+      return `https://storage.test/uploads/${key}?signature=abc`;
+    },
+    async deleteResume(key) {
+      objects.delete(key);
+    },
+  };
+}
+
 /**
  * Boot the whole API on an ephemeral port against `db`, with a recording mailer and a fake Google.
  * `reset()` empties every business table except the milestone seed, so each test starts clean.
  */
-export async function startServer({ db, overrides = {}, google = fakeGoogle() } = {}) {
+export async function startServer({ db, overrides = {}, google = fakeGoogle(), storage = fakeStorage() } = {}) {
   const ownDb = !db;
   db ??= await openTestDb();
   const config = loadConfig({ NODE_ENV: "test" }, { databaseUrl: "", pgliteDir: "", rateLimit: { limit: 1000 }, admin: { ...ADMIN, loginLimit: 1000 }, ...overrides });
   const mails = [];
   const mailer = { enabled: true, send: async (mail) => (mails.push(mail), true) };
-  const { app, repos } = createApp({ config, db, log: quiet, mailer, google });
+  const { app, repos } = createApp({ config, db, log: quiet, mailer, google, storage });
   const server = await new Promise((resolve) => {
     const s = app.listen(0, "127.0.0.1", () => resolve(s));
   });
   const base = `http://127.0.0.1:${server.address().port}`;
 
-  async function call(method, path, { body, form, cookie, admin, headers = {} } = {}) {
+  async function call(method, path, { body, form, cookie, admin, headers = {}, redirect } = {}) {
     const response = await fetch(base + path, {
       method,
+      ...(redirect ? { redirect } : {}),
       headers: {
         ...(body !== undefined ? { "content-type": typeof body === "string" ? "text/plain" : "application/json" } : {}),
         ...(cookie ? { cookie } : {}),

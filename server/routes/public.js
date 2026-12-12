@@ -1,3 +1,4 @@
+import crypto from "node:crypto";
 import express, { Router } from "express";
 import rateLimit from "express-rate-limit";
 
@@ -37,7 +38,7 @@ function analogFormat(chip, raw, errors) {
 const chipLine = (chip, format) =>
   [labelOf(CHIPS, chip), includesAnalog(chip) ? `ZT-AFE1 delivery: ${FORMAT_LABEL[format]}` : null, chip !== "analog" ? "ZT-SEC1: soft IP licence" : null].filter(Boolean).join(" · ");
 
-export function createPublicRouter({ config, db, repos, mailer, google, log }) {
+export function createPublicRouter({ config, db, repos, mailer, google, storage, log }) {
   const router = Router();
   const jsonParser = express.json({ limit: "50kb" });
   const upload = createUpload(config.upload.maxBytes);
@@ -285,18 +286,30 @@ export function createPublicRouter({ config, db, repos, mailer, google, log }) {
     let resume = null;
     if (req.file) {
       const file = { name: safeFileName(req.file.originalname), mimeType: MIME[extension], buffer: req.file.buffer };
+      const stored = { name: file.name, url: null, fileId: null, key: null };
+      if (storage.enabled) {
+        const key = `resumes/${new Date().toISOString().slice(0, 10)}/${crypto.randomUUID()}${extension}`;
+        try {
+          await storage.putResume({ key, mimeType: file.mimeType, buffer: file.buffer });
+          stored.key = key;
+        } catch (error) {
+          log.error?.(`[application] resume upload to object storage failed: ${error.message}`);
+        }
+      }
       if (google.enabled) {
         try {
-          const stored = await google.uploadResume({ name: `${value.name} — ${job.title} — ${file.name}`.slice(0, 180), mimeType: file.mimeType, buffer: file.buffer });
-          resume = { name: file.name, url: stored.url, fileId: stored.fileId };
+          const drive = await google.uploadResume({ name: `${value.name} — ${job.title} — ${file.name}`.slice(0, 180), mimeType: file.mimeType, buffer: file.buffer });
+          stored.url = drive.url;
+          stored.fileId = drive.fileId;
         } catch (error) {
-          log.error?.(`[application] resume upload failed: ${error.message}`);
-          throw new HttpError(503, "resume_storage_unavailable", "We could not save your resume just now. Please try again in a minute, or share a profile link instead.");
+          log.error?.(`[application] resume upload to Drive failed: ${error.message}`);
         }
-      } else if (config.env === "production") {
-        throw new HttpError(503, "resume_storage_unavailable", "Resume uploads are temporarily unavailable. Please share a profile link, or e-mail your resume to us.");
+      }
+      if (stored.key || stored.url) resume = stored;
+      else if (config.env === "production" || storage.enabled || google.enabled) {
+        throw new HttpError(503, "resume_storage_unavailable", "We could not save your resume just now. Please try again in a minute, or share a profile link instead.");
       } else {
-        resume = { name: file.name, url: null, fileId: null }; // development: nothing to store it in
+        resume = stored; // development with nothing configured: nothing to store it in
       }
     }
 
@@ -314,7 +327,7 @@ export function createPublicRouter({ config, db, repos, mailer, google, log }) {
         ["Phone", value.phone],
         ["Institute / employer", value.organisation],
         ["Profile", value.profile],
-        ["Resume (Google Drive)", resume?.url],
+        ["Resume", resume?.key ? "stored in object storage (also attached)" : resume?.url],
       ])}\n\n${value.note || "(no note)"}\n`,
       attachments: req.file ? [{ filename: resume?.name ?? "resume", content: req.file.buffer }] : undefined,
     });

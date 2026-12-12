@@ -43,6 +43,15 @@ describe("Cloudflare worker", () => {
     assert.equal((await worker.fetch(new Request("https://site.test/api/contact", { method: "POST", body: "x" }), env())).status, 400);
   });
 
+  it("does not retry a JSON 503 from the API (the form must get its answer, not hang)", async () => {
+    let calls = 0;
+    globalThis.fetch = async () => { calls += 1; return Response.json({ ok: false, error: "resume_storage_unavailable" }, { status: 503 }); };
+    const res = await worker.fetch(new Request("https://site.test/api/applications", { method: "POST", body: "x" }), env({ RETRY_PAUSE_MS: 1 }));
+    assert.equal(res.status, 503);
+    assert.equal((await res.json()).error, "resume_storage_unavailable");
+    assert.equal(calls, 1);
+  });
+
   it("answers 503 JSON when the API is down", async () => {
     globalThis.fetch = async () => { throw new Error("down"); };
     const res = await worker.fetch(new Request("https://site.test/api/health"), env({ RETRY_PAUSE_MS: 1 }));

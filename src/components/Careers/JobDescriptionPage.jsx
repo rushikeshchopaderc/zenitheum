@@ -167,7 +167,7 @@ function JobDescriptionPage() {
                     {SITE.emails.careers}
                   </a>
                   . Applications are reviewed on a rolling basis
-                  {job.type === "Internship" ? " — the cohort starts on 1 December 2026, so apply early." : "."} Even if you do not meet every requirement, get in touch: we believe in learning as we go.
+                  {job.type === "Internship" ? ` — the programme starts on ${job.start}, so apply early.` : "."} Even if you do not meet every requirement, get in touch: we believe in learning as we go.
                 </p>
               </Reveal>
             </div>

@@ -67,7 +67,7 @@ export default function ApplicationsPage() {
       </>
     ),
     badge: (row) => <StatusBadge kind="application" value={row.status} />,
-    meta: (row) => [row.track ? trackLabel(row.track) : null, row.hasResume ? "Résumé in Drive" : "No résumé", <Time key="t" value={row.createdAt} />],
+    meta: (row) => [row.track ? trackLabel(row.track) : null, row.hasResume ? "Résumé attached" : "No résumé", <Time key="t" value={row.createdAt} />],
   };
 
   const dateError = filters.from && filters.to && filters.from > filters.to ? "The end date is before the start date." : undefined;

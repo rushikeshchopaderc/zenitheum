@@ -21,6 +21,17 @@ services:
         sync: false
       - key: ADMIN_PASSWORD     # 12+ characters
         sync: false
+      # Neon Object Storage (résumés). Copy these four from .env.local after `neon deploy`.
+      - key: AWS_ENDPOINT_URL_S3
+        sync: false
+      - key: AWS_REGION
+        sync: false
+      - key: AWS_ACCESS_KEY_ID
+        sync: false
+      - key: AWS_SECRET_ACCESS_KEY
+        sync: false
+      - key: NEON_BUCKET
+        value: uploads
       # Google (resumes in Drive, notification e-mail). See README, "Connect Google".
       - key: GOOGLE_CLIENT_ID
         sync: false

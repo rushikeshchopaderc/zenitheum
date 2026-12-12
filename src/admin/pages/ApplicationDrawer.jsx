@@ -63,16 +63,20 @@ export default function ApplicationDrawer({ row, onClose, onUpdated, onRemoved, 
       </div>
 
       <Section title="Résumé" id="app-resume">
-        {row.resumeUrl ? (
+        {row.resumeUrl || row.hasResume ? (
           <div className="adm-filelink">
             <Icon name="file" size={20} />
             <div className="adm-filelink__name">
               <div className="adm-break" style={{ color: "var(--adm-text)", fontWeight: 600 }}>
                 {row.resumeName || "Résumé"}
               </div>
-              <div className="adm-hint">Stored in Google Drive</div>
+              <div className="adm-hint">{row.resumeKey ? "Stored in object storage" : "Stored in Google Drive"}</div>
             </div>
-            {resumeHref ? (
+            {row.resumeKey ? (
+              <a className="adm-btn adm-btn--primary adm-btn--sm" href={`/api/admin/applications/${row.id}/resume`} target="_blank" rel="noopener noreferrer">
+                <Icon name="external" size={14} /> Download résumé
+              </a>
+            ) : resumeHref ? (
               <a className="adm-btn adm-btn--primary adm-btn--sm" href={resumeHref} target="_blank" rel="noopener noreferrer">
                 <Icon name="external" size={14} /> Open résumé in Google Drive
               </a>

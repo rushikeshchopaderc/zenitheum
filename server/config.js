@@ -53,6 +53,14 @@ export function loadConfig(env = process.env, overrides = {}) {
     pgPoolMax: toInt(env.PG_POOL_MAX, 10),
     pgliteDir: env.PGLITE_DIR ? path.resolve(env.PGLITE_DIR) : path.join(dataDir, "pg"),
 
+    // ---- Résumé storage: Neon Object Storage (private bucket). The AWS_* values are written by `neon deploy`. ----------
+    storage: {
+      bucket: env.NEON_BUCKET || "uploads",
+      endpoint: env.AWS_ENDPOINT_URL_S3 || "",
+      accessKeyId: env.AWS_ACCESS_KEY_ID || "",
+      secretAccessKey: env.AWS_SECRET_ACCESS_KEY || "",
+    },
+
     // ---- Staff console: one account from the environment, a signed cookie for the session ----------
     admin: {
       email: (env.ADMIN_EMAIL || "").trim().toLowerCase(),
@@ -88,7 +96,7 @@ export function loadConfig(env = process.env, overrides = {}) {
   };
 
   const merged = { ...base, ...overrides };
-  for (const key of ["rateLimit", "upload", "admin", "google", "smtp", "mail"]) {
+  for (const key of ["rateLimit", "upload", "storage", "admin", "google", "smtp", "mail"]) {
     merged[key] = { ...base[key], ...overrides[key] };
   }
   return merged;

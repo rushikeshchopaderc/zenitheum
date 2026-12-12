@@ -81,7 +81,7 @@ saved, the customer still sees their confirmation, and the Render logs say what 
 | **Ask a question** (`#ask`) | Stored in `contacts`; the team is notified. |
 | **Customise a chip** (floating button, every public page; or a link ending `#customise`, e.g. `/?chip=analog#customise`) | A panel with the value pitch and a short form: chip, delivery format (ZT-AFE1) and what to change. Stored in `contacts` with `topic = customisation`; the team is notified. |
 | **Chip release news** | E-mail (plus optional name, chip, delivery format) in `subscribers`. |
-| **Apply** (`/careers`) | Stored in `applications`; the resume goes to Google Drive and only its link is stored. |
+| **Apply** (`/careers`) | Stored in `applications`; the resume goes to a private Neon Object Storage bucket (`uploads`; only its key is stored) and, if Google is connected, also to Drive. Staff download it from the console. |
 
 **Delivery rule** (enforced by the API and the database): the analog chip is delivered as soft IP, hard IP or both; the digital chip is licensed as soft IP only.
 Forms ask the delivery format whenever the analog chip is involved.

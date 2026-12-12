@@ -27,7 +27,8 @@ export async function proxyToApi(request, env = {}) {
     try {
       const upstream = await fetch(new Request(target, { method: request.method, headers, body, redirect: "manual" }));
       const json = (upstream.headers.get("content-type") || "").includes("json");
-      const waking = [502, 503, 504].includes(upstream.status) || (upstream.status >= 500 && !json) || (upstream.status === 404 && !json);
+      // Only a non-JSON answer means "still waking": a JSON error (e.g. 503 resume_storage_unavailable) is the API's own reply.
+      const waking = !json && ([502, 503, 504].includes(upstream.status) || upstream.status >= 500 || upstream.status === 404);
       if (!waking || i === attempts) {
         if (!waking || json) return upstream;
         break;

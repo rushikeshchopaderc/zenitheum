@@ -14,7 +14,7 @@ describe("migration 004 (demo requests)", () => {
   it("turns a booked slot into a preferred day and drops the calendar columns, keeping the row", async () => {
     // A database as it was before 004: only migrations 001-003 applied, with a booked demo in it.
     const earlier = fs.mkdtempSync(path.join(os.tmpdir(), "zt-migrations-"));
-    for (const file of fs.readdirSync(MIGRATIONS_DIR).filter((f) => !f.startsWith("004_"))) fs.copyFileSync(path.join(MIGRATIONS_DIR, file), path.join(earlier, file));
+    for (const file of fs.readdirSync(MIGRATIONS_DIR).filter((f) => !/^00[45]_/.test(f))) fs.copyFileSync(path.join(MIGRATIONS_DIR, file), path.join(earlier, file));
 
     const url = process.env.TEST_DATABASE_URL || "";
     const db = await createDb(loadConfig({ NODE_ENV: "test" }, { databaseUrl: url, pgliteDir: "" }), quiet);
@@ -27,7 +27,7 @@ describe("migration 004 (demo requests)", () => {
          VALUES ('ZT-OLD1', 'Old', 'old@example.com', '1234567', 'Old Co', 'analog', '2027-03-01T23:30:00Z', '2027-03-02T00:00:00Z', 'https://meet.google.com/x', 'scheduled')`
       );
 
-      assert.deepEqual(await migrate(db), ["004_demo_requests.sql"]);
+      assert.deepEqual(await migrate(db), ["004_demo_requests.sql", "005_resume_storage.sql"]);
       const row = (await db.query("SELECT *, preferred_date::text AS preferred_date FROM demos")).rows[0];
       assert.equal(row.ref, "ZT-OLD1");
       assert.equal(row.status, "scheduled");
