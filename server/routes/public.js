@@ -288,7 +288,9 @@ export function createPublicRouter({ config, db, repos, mailer, google, storage,
       const file = { name: safeFileName(req.file.originalname), mimeType: MIME[extension], buffer: req.file.buffer };
       const stored = { name: file.name, url: null, fileId: null, key: null };
       if (storage.enabled) {
-        const key = `resumes/${new Date().toISOString().slice(0, 10)}/${crypto.randomUUID()}${extension}`;
+        // Named after the applicant and role so the file is recognisable in the bucket; a short suffix keeps repeat applicants apart.
+        const slug = (text) => text.normalize("NFKD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 40);
+        const key = `resumes/${slug(value.name) || "applicant"}-${slug(job.slug) || "role"}-${crypto.randomUUID().slice(0, 8)}${extension}`;
         try {
           await storage.putResume({ key, mimeType: file.mimeType, buffer: file.buffer });
           stored.key = key;

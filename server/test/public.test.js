@@ -298,7 +298,7 @@ describe("job applications", () => {
       const r = await s.call("POST", "/api/applications", { form: applicationForm() });
       assert.equal(r.status, 201);
       const app = (await t.db.query("SELECT * FROM applications")).rows[0];
-      assert.match(app.resume_key, /^resumes\/\d{4}-\d{2}-\d{2}\/[0-9a-f-]{36}\.pdf$/);
+      assert.match(app.resume_key, /^resumes\/[a-z-]+-applications-integration-engineer-[0-9a-f]{8}\.pdf$/);
       assert.equal(app.resume_url, null);
       assert.deepEqual(storage.objects.get(app.resume_key).buffer, PDF);
       const cookie = await s.login();
